@@ -10,13 +10,14 @@ Agente de IA para análise pós-treino de corrida.
 - Python 3.x
 - Flask (API REST)
 - OpenAI API (GPT-4o-mini)
+- Pytest (Testes automatizados)
 
 ## Instalação
 
 1. Clone o repositório:
 ```bash
-git clone https://github.com/SEU_USUARIO/coah_agent.git
-cd coah_agent
+git clone https://github.com/ricardoadev/coach_agent.git
+cd coach_agent
 ```
 
 2. Crie e ative o ambiente virtual:
@@ -68,3 +69,27 @@ Exemplo de resposta:
   "explanation": "Análise gerada pela IA..."
 }
 ```
+
+## Testes
+
+Execute os testes automatizados:
+```bash
+# Todos os testes
+pytest
+
+# Com cobertura de código
+pytest --cov=agent --cov=app --cov-report=html
+
+# Testes específicos
+pytest tests/test_agent.py
+pytest tests/test_app.py
+
+# Modo verboso
+pytest -v
+```
+
+Os testes incluem:
+- Testes unitários das funções de análise
+- Testes de integração da API Flask
+- Testes de tratamento de erros
+- Mock da API OpenAI para testes sem custo

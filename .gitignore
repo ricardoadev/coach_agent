@@ -35,3 +35,9 @@ desktop.ini
 dist/
 build/
 *.egg-info/
+
+# Arquivos de teste e cobertura
+.coverage
+.pytest_cache/
+htmlcov/
+*.cover

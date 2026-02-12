@@ -14,7 +14,7 @@ def analyze():
         "cadence": 160
     }
     """
-    data = request.get_json(force=True, silent=False) or {}
+    data = request.get_json(force=True, silent=True) or {}
     result = analyze_training(data)
     return jsonify(result)
 
