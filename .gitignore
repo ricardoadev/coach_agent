@@ -1,0 +1,37 @@
+# Arquivo de variáveis de ambiente (contém chaves secretas)
+.env
+.env.local
+.env.*.local
+
+# Ambiente virtual Python
+.venv/
+venv/
+env/
+ENV/
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Arquivos do IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Arquivos de log
+*.log
+
+# Arquivos temporários do OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Arquivos de distribuição
+dist/
+build/
+*.egg-info/
