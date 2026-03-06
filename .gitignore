@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+.strava_refresh
 
 # Ambiente virtual Python
 .venv/

@@ -9,7 +9,7 @@ Agente de IA para análise pós-treino de corrida.
 ## Tecnologias
 - Python 3.x
 - Flask (API REST)
-- OpenAI API (GPT-4o-mini)
+- Google Gemini API (gemini-2.0-flash)
 - Pytest (Testes automatizados)
 
 ## Instalação
@@ -34,10 +34,16 @@ pip install -r requirements.txt
 ```
 
 4. Configure as variáveis de ambiente:
-Crie um arquivo `.env` na raiz do projeto:
+Copie `.env.example` para `.env` e preencha:
 ```
-OPENAI_API_KEY=sua_chave_aqui
+GEMINI_API_KEY=sua_chave_gemini
+
+# Strava (v1)
+STRAVA_CLIENT_ID=seu_client_id
+STRAVA_CLIENT_SECRET=seu_client_secret
+STRAVA_REFRESH_TOKEN=seu_refresh_token
 ```
+Chave Gemini: [Google AI Studio](https://aistudio.google.com/app/apikey). Strava: [Strava API Settings](https://www.strava.com/settings/api).
 
 ## Uso
 
@@ -46,7 +52,7 @@ Execute o servidor:
 python app.py
 ```
 
-A API estará disponível em `http://127.0.0.1:5000`
+A API estará disponível em `http://127.0.0.1:5001`
 
 ### Endpoint: POST /analyze
 
