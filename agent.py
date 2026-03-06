@@ -1,5 +1,4 @@
-from openai import OpenAI
-from openai import APIError
+from google import genai
 from prompts import ANALYSIS_PROMPT
 import os
 from dotenv import load_dotenv
@@ -7,7 +6,18 @@ from dotenv import load_dotenv
 # Carrega as variáveis do arquivo .env
 load_dotenv()
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+# Cliente Gemini (chave em GEMINI_API_KEY)
+_client = None
+
+
+def _get_gemini_client():
+    global _client
+    if _client is None:
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY não configurada no .env")
+        _client = genai.Client(api_key=api_key)
+    return _client
 
 
 def analyze_training(training_data):
@@ -32,7 +42,7 @@ def analyze_training(training_data):
         status = "ok"
         summary = "Treino dentro do esperado."
 
-    # 🧠 IA entra AQUI
+    # IA (Gemini) entra AQUI
     explanation_result = generate_explanation(
         training_data,
         {
@@ -41,8 +51,7 @@ def analyze_training(training_data):
             "insights": insights
         }
     )
-    
-    # Se explanation_result é um dict, significa que teve erro
+
     if isinstance(explanation_result, dict):
         explanation = explanation_result.get("explanation", "")
         api_error = explanation_result.get("error", None)
@@ -57,11 +66,12 @@ def analyze_training(training_data):
         "summary": summary,
         "explanation": explanation
     }
-    
+
     if api_error:
         result["api_error"] = api_error
-    
+
     return result
+
 
 def generate_explanation(training_data, rule_analysis):
     try:
@@ -70,54 +80,53 @@ def generate_explanation(training_data, rule_analysis):
             rule_analysis=rule_analysis
         )
 
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "user", "content": prompt}
-            ]
+        client = _get_gemini_client()
+        response = client.models.generate_content(
+            model="gemini-3-flash-preview",
+            contents=prompt,
         )
 
-        # SDK da OpenAI retorna o texto assim:
-        explanation_text = response.choices[0].message.content
-
+        explanation_text = response.text
         return explanation_text
 
-    except APIError as e:
-        # Tratamento específico para erros da API OpenAI
-        error_code = getattr(e, 'code', None)
-        error_message = str(e)
-        
-        if error_code == 'insufficient_quota':
-            print("Erro: Quota da OpenAI esgotada. Verifique billing em https://platform.openai.com/account/billing")
-            return {
-                "explanation": (
-                    "Quota da API OpenAI esgotada. "
-                    "Por favor, verifique seu plano e adicione créditos em https://platform.openai.com/account/billing. "
-                    "As análises técnicas acima continuam válidas."
-                ),
-                "error": {
-                    "code": error_code,
-                    "message": error_message,
-                    "type": "insufficient_quota",
-                    "billing_url": "https://platform.openai.com/account/billing"
-                }
-            }
-        else:
-            print(f"Erro da API OpenAI: {repr(e)}")
-            return {
-                "explanation": (
-                    f"Erro na API OpenAI ({error_code or 'desconhecido'}): {error_message}. "
-                    "As análises técnicas acima continuam válidas."
-                ),
-                "error": {
-                    "code": error_code,
-                    "message": error_message,
-                    "type": "api_error"
-                }
-            }
     except Exception as e:
-        # Log simples no terminal para depuração
-        print("Erro em generate_explanation:", repr(e))
+        error_message = str(e)
+        error_type = type(e).__name__
+
+        # Quota / rate limit (Gemini costuma incluir "429" ou "resource_exhausted")
+        if "429" in error_message or "resource_exhausted" in error_message.lower() or "quota" in error_message.lower():
+            print("Erro: Quota/cota Gemini esgotada. Verifique em https://aistudio.google.com/")
+            return {
+                "explanation": (
+                    "Cota da API Gemini esgotada. "
+                    "Verifique seu uso em https://aistudio.google.com/. "
+                    "As análises técnicas acima continuam válidas."
+                ),
+                "error": {
+                    "code": "quota_exceeded",
+                    "message": error_message,
+                    "type": "quota_exceeded",
+                }
+            }
+
+        # API key inválida ou não fornecida
+        if "api_key" in error_message.lower() or "401" in error_message or "403" in error_message:
+            print(f"Erro da API Gemini (auth): {repr(e)}")
+            return {
+                "explanation": (
+                    f"Erro de autenticação na API Gemini: {error_message}. "
+                    "Verifique GEMINI_API_KEY no .env (https://aistudio.google.com/app/apikey). "
+                    "As análises técnicas acima continuam válidas."
+                ),
+                "error": {
+                    "code": "authentication_error",
+                    "message": error_message,
+                    "type": "api_error",
+                }
+            }
+
+        # Outros erros
+        print(f"Erro em generate_explanation (Gemini): {repr(e)}")
         import traceback
         traceback.print_exc()
         return {
@@ -127,7 +136,7 @@ def generate_explanation(training_data, rule_analysis):
             ),
             "error": {
                 "code": "unknown",
-                "message": str(e),
-                "type": "general_error"
+                "message": error_message,
+                "type": "general_error",
             }
         }

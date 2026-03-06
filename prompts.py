@@ -1,3 +1,17 @@
+# Contrato do payload enviado à IA (Gemini) (training_data):
+# Obrigatórios para regras: training_type, avg_hr, cadence
+# Opcionais (enriquecem o prompt; a IA não deve inventar):
+TRAINING_DATA_OPTIONAL_KEYS = (
+    "activity_name",
+    "distance_km",
+    "moving_time_seconds",
+    "pace_min_per_km",
+    "elevation_gain_m",
+    "start_date",
+    "source",
+    "strava_activity_id",
+)
+
 ANALYSIS_PROMPT = """
 Você é um treinador de corrida experiente.
 

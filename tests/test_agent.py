@@ -116,77 +116,51 @@ class TestAnalyzeTraining:
 class TestGenerateExplanation:
     """Testes para a função generate_explanation"""
     
-    @patch('agent.client')
-    def test_geracao_explicacao_sucesso(self, mock_client):
-        """Testa geração de explicação com sucesso"""
+    @patch('agent._get_gemini_client')
+    def test_geracao_explicacao_sucesso(self, mock_get_client):
+        """Testa geração de explicação com sucesso (Gemini)"""
         training_data = {"training_type": "rodagem leve"}
         rule_analysis = {"status": "ok", "alerts": [], "insights": []}
-        
-        # Mock da resposta da API OpenAI
         mock_response = MagicMock()
-        mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = "Treino executado corretamente."
-        mock_client.chat.completions.create.return_value = mock_response
-        
+        mock_response.text = "Treino executado corretamente."
+        mock_get_client.return_value.models.generate_content.return_value = mock_response
         result = generate_explanation(training_data, rule_analysis)
-        
         assert result == "Treino executado corretamente."
-        mock_client.chat.completions.create.assert_called_once()
-    
-    @patch('agent.client')
-    def test_erro_quota_insuficiente(self, mock_client):
-        """Testa tratamento de erro de quota insuficiente"""
+        mock_get_client.return_value.models.generate_content.assert_called_once()
+
+    @patch('agent._get_gemini_client')
+    def test_erro_quota_insuficiente(self, mock_get_client):
+        """Testa tratamento de erro de quota/cota (Gemini)"""
         training_data = {"training_type": "rodagem leve"}
         rule_analysis = {"status": "ok", "alerts": [], "insights": []}
-        
-        # Mock do erro de quota
-        from openai import APIError
-        error = APIError(
-            message="Quota esgotada",
-            request=Mock(),
-            body={"error": {"code": "insufficient_quota", "message": "Quota esgotada"}}
+        mock_get_client.return_value.models.generate_content.side_effect = Exception(
+            "429 quota exceeded"
         )
-        # Adiciona o atributo code manualmente
-        error.code = "insufficient_quota"
-        mock_client.chat.completions.create.side_effect = error
-        
         result = generate_explanation(training_data, rule_analysis)
-        
         assert isinstance(result, dict)
-        assert result["error"]["code"] == "insufficient_quota"
-        assert "billing_url" in result["error"]
-    
-    @patch('agent.client')
-    def test_erro_generico_api(self, mock_client):
-        """Testa tratamento de erro genérico da API"""
+        assert result["error"]["code"] == "quota_exceeded"
+
+    @patch('agent._get_gemini_client')
+    def test_erro_generico_api(self, mock_get_client):
+        """Testa tratamento de erro genérico da API (Gemini)"""
         training_data = {"training_type": "rodagem leve"}
         rule_analysis = {"status": "ok", "alerts": [], "insights": []}
-        
-        from openai import APIError
-        error = APIError(
-            message="Erro desconhecido",
-            request=Mock(),
-            body={"error": {"code": "unknown_error", "message": "Erro desconhecido"}}
+        mock_get_client.return_value.models.generate_content.side_effect = Exception(
+            "403 Forbidden api_key invalid"
         )
-        # Adiciona o atributo code manualmente
-        error.code = "unknown_error"
-        mock_client.chat.completions.create.side_effect = error
-        
         result = generate_explanation(training_data, rule_analysis)
-        
         assert isinstance(result, dict)
         assert result["error"]["type"] == "api_error"
-    
-    @patch('agent.client')
-    def test_erro_generico_exception(self, mock_client):
+
+    @patch('agent._get_gemini_client')
+    def test_erro_generico_exception(self, mock_get_client):
         """Testa tratamento de exceção genérica"""
         training_data = {"training_type": "rodagem leve"}
         rule_analysis = {"status": "ok", "alerts": [], "insights": []}
-        
-        mock_client.chat.completions.create.side_effect = Exception("Erro inesperado")
-        
+        mock_get_client.return_value.models.generate_content.side_effect = Exception(
+            "Erro inesperado"
+        )
         result = generate_explanation(training_data, rule_analysis)
-        
         assert isinstance(result, dict)
         assert result["error"]["type"] == "general_error"
         assert result["error"]["code"] == "unknown"

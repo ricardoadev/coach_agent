@@ -2,7 +2,7 @@
 
 ## Pré-requisitos
 - Python 3.x instalado
-- Conta OpenAI com créditos disponíveis
+- Chave da API Gemini (Google AI Studio; plano gratuito disponível)
 
 ## Passos para executar:
 
@@ -21,21 +21,56 @@ pip install -r requirements.txt
 ```
 
 ### 3. Configurar variáveis de ambiente
-Certifique-se de que o arquivo `.env` existe na raiz do projeto com:
-```
-OPENAI_API_KEY=sua_chave_aqui
+Copie o arquivo de exemplo e preencha os valores:
+```powershell
+copy .env.example .env
 ```
 
+Certifique-se de que o `.env` contém:
+
+**Gemini (Google AI)**
+- `GEMINI_API_KEY` — sua chave da API Gemini. Obtenha em [Google AI Studio](https://aistudio.google.com/app/apikey). Se aparecer erro de autenticação ou 401/403, confira se a variável está no `.env` e com a chave válida.
+
+**Strava (v1)**  
+Obtenha em [Strava API Settings](https://www.strava.com/settings/api). Após o fluxo OAuth (uma vez), guarde o `refresh_token` no `.env`.
+- `STRAVA_CLIENT_ID` — ID do aplicativo
+- `STRAVA_CLIENT_SECRET` — segredo do aplicativo
+- `STRAVA_REFRESH_TOKEN` — token de refresh (renova o access token). O app grava o novo refresh token em `.strava_refresh` após cada renovação (arquivo gitignored).
+
+**Se der `strava_error` 400 ao chamar `/analyze/strava`:**
+- O Strava devolve 400 no refresh quando: `client_id`, `client_secret` ou `refresh_token` estão errados, ou o refresh token já foi usado (ele é de uso único; após cada renovação usamos o novo salvo em `.strava_refresh`).
+- Confira no `.env`: sem aspas a mais, sem espaços no início/fim. Valores iguais aos do [Strava API](https://www.strava.com/settings/api).
+- Se já rodou o app antes: apague o arquivo `.strava_refresh` na raiz do projeto e coloque no `.env` um **refresh token novo** (obtido de novo pelo fluxo OAuth). Depois rode o POST de novo.
+- A resposta do erro agora inclui `strava_response` com o corpo que o Strava devolveu (ajuda a ver o motivo exato).
+- **Para debugar:** no `.env` adicione `STRAVA_DEBUG=1`, reinicie o servidor e faça o POST de novo. No **terminal** onde o app está rodando aparecerá de onde o token foi lido (arquivo ou .env), o tamanho e o início/fim do token (para conferir se é o mesmo que você colocou). Assim você vê se o app está usando outro token ou se há espaço/quebra no valor.
+
 ### 4. Executar o servidor
+
+**Lembrete:** o ambiente virtual precisa estar ativo, senão dá `ModuleNotFoundError` (openai, flask, etc.).
+
+Na pasta do projeto, use **uma** das opções:
+
+**Opção A — um comando só (ativa o venv e sobe o app):**
 ```powershell
+cd "c:\IA\coah_agent"; .\.venv\Scripts\Activate.ps1; python app.py
+```
+
+**Opção B — script na raiz do projeto:**
+```powershell
+.\run.ps1
+```
+
+**Opção C — manual (ativar venv, depois rodar):**
+```powershell
+.\.venv\Scripts\Activate.ps1
 python app.py
 ```
 
-O servidor estará disponível em: `http://127.0.0.1:5000`
+O servidor estará disponível em: `http://127.0.0.1:5001`
 
 ## Testar no Postman/Insomnia:
 
-**URL:** `http://127.0.0.1:5000/analyze`  
+**URL:** `http://127.0.0.1:5001/analyze`  
 **Método:** `POST`  
 **Headers:**
 ```
@@ -61,3 +96,21 @@ Content-Type: application/json
   "explanation": "Análise gerada pela IA..."
 }
 ```
+
+---
+
+### Endpoint Strava (v1): POST /analyze/strava
+
+**URL:** `http://127.0.0.1:5001/analyze/strava`  
+**Método:** `POST`  
+**Headers:** `Content-Type: application/json`
+
+**Body (JSON):**
+```json
+{
+  "activity_id": 1234567890
+}
+```
+Substitua `1234567890` pelo ID da atividade no Strava (ex.: da URL `strava.com/activities/1234567890`).
+
+A resposta tem o mesmo formato do `/analyze` (status, alerts, insights, summary, explanation).

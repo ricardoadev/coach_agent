@@ -1,5 +1,8 @@
 from flask import Flask, request, jsonify
+
 from agent import analyze_training
+from normalize import strava_activity_to_training_data
+from strava_client import get_activity, StravaError
 
 app = Flask(__name__)
 
@@ -19,7 +22,69 @@ def analyze():
     return jsonify(result)
 
 
+@app.route("/analyze/strava", methods=["POST"])
+def analyze_strava():
+    """
+    Analisa uma atividade Strava pelo ID.
+    Body (JSON): { "activity_id": 1234567890 }
+    """
+    print("POST /analyze/strava recebido", flush=True)
+    data = request.get_json(force=True, silent=True) or {}
+    activity_id = data.get("activity_id")
+    if activity_id is None:
+        return jsonify({
+            "error": "activity_id is required",
+            "code": "missing_activity_id",
+        }), 400
+    try:
+        activity_id = int(activity_id)
+    except (TypeError, ValueError):
+        return jsonify({
+            "error": "activity_id must be an integer",
+            "code": "invalid_activity_id",
+        }), 400
+    # 1) Strava: buscar atividade e normalizar (isolado)
+    try:
+        activity = get_activity(activity_id)
+    except StravaError as e:
+        status = e.status_code if e.status_code else 502
+        body = {
+            "error": str(e),
+            "code": "strava_error",
+            "status_code": e.status_code,
+        }
+        if getattr(e, "response_body", None):
+            body["strava_response"] = e.response_body
+        return jsonify(body), status
+
+    training_data = strava_activity_to_training_data(activity)
+
+    # 2) Gemini: análise e explicação (isolado; falha não apaga sucesso do Strava)
+    try:
+        result = analyze_training(training_data)
+    except Exception as e:
+        return jsonify({
+            "strava_ok": True,
+            "training_data": training_data,
+            "openai_error": {"message": str(e), "code": "gemini_exception"},
+            "message": "Dados do Strava obtidos. Falha ao gerar análise com a IA (Gemini).",
+        }), 503
+
+    response_body = {
+        "strava_ok": True,
+        "status": result["status"],
+        "alerts": result["alerts"],
+        "insights": result["insights"],
+        "summary": result["summary"],
+        "explanation": result["explanation"],
+    }
+    if result.get("api_error"):
+        response_body["openai_error"] = result["api_error"]
+        response_body["message"] = "Dados do Strava obtidos. Explicação da IA com falha (ver openai_error)."
+    return jsonify(response_body)
+
+
 if __name__ == "__main__":
     # host="0.0.0.0" para aceitar conexões externas se necessário
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5001, debug=True)
 

@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import patch, MagicMock
 from app import app
+from strava_client import StravaError
 
 
 @pytest.fixture
@@ -127,3 +128,109 @@ class TestAnalyzeEndpoint:
         """Testa rota inexistente"""
         response = client.post('/rota_inexistente')
         assert response.status_code == 404
+
+
+class TestAnalyzeStravaEndpoint:
+    """Testes para o endpoint POST /analyze/strava."""
+
+    @patch("app.analyze_training")
+    @patch("app.get_activity")
+    def test_analyze_strava_sucesso(self, mock_get_activity, mock_analyze, client):
+        """Com activity_id válido retorna strava_ok, análise e explanation (Gemini)."""
+        mock_get_activity.return_value = {
+            "id": 12345,
+            "name": "Manhã 5k",
+            "type": "Run",
+            "distance": 5000,
+            "moving_time": 1800,
+            "average_heartrate": 150,
+            "average_cadence": 88,
+        }
+        mock_analyze.return_value = {
+            "status": "ok",
+            "alerts": [],
+            "insights": [],
+            "summary": "Treino dentro do esperado.",
+            "explanation": "Bom treino.",
+        }
+        response = client.post(
+            "/analyze/strava",
+            json={"activity_id": 12345},
+            content_type="application/json",
+        )
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["strava_ok"] is True
+        assert data["status"] == "ok"
+        assert "explanation" in data
+        mock_get_activity.assert_called_once_with(12345)
+        mock_analyze.assert_called_once()
+        call_args = mock_analyze.call_args[0][0]
+        assert call_args.get("source") == "strava"
+        assert call_args.get("strava_activity_id") == 12345
+
+    @patch("app.analyze_training")
+    @patch("app.get_activity")
+    def test_analyze_strava_openai_falha_retorna_strava_ok_e_openai_error(
+        self, mock_get_activity, mock_analyze, client
+    ):
+        """Quando Gemini falha, resposta indica strava_ok e openai_error."""
+        mock_get_activity.return_value = {"id": 1, "type": "Run", "distance": 5000}
+        mock_analyze.return_value = {
+            "status": "ok",
+            "alerts": [],
+            "insights": [],
+            "summary": "Ok",
+            "explanation": "Erro na API.",
+            "api_error": {"code": "invalid_request_error", "message": "API key missing"},
+        }
+        response = client.post(
+            "/analyze/strava",
+            json={"activity_id": 1},
+            content_type="application/json",
+        )
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["strava_ok"] is True
+        assert "openai_error" in data
+        assert data["openai_error"]["code"] == "invalid_request_error"
+
+    def test_analyze_strava_sem_activity_id(self, client):
+        """Sem activity_id retorna 400."""
+        response = client.post(
+            "/analyze/strava",
+            json={},
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        data = response.get_json()
+        assert data["code"] == "missing_activity_id"
+        assert "activity_id" in data["error"].lower()
+
+    def test_analyze_strava_activity_id_invalido(self, client):
+        """activity_id não inteiro retorna 400."""
+        response = client.post(
+            "/analyze/strava",
+            json={"activity_id": "abc"},
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        data = response.get_json()
+        assert data["code"] == "invalid_activity_id"
+
+    @patch("app.get_activity")
+    def test_analyze_strava_atividade_nao_encontrada(self, mock_get_activity, client):
+        """Strava 404 retorna 404 com body JSON."""
+        mock_get_activity.side_effect = StravaError(
+            "Atividade 999 não encontrada.",
+            status_code=404,
+        )
+        response = client.post(
+            "/analyze/strava",
+            json={"activity_id": 999},
+            content_type="application/json",
+        )
+        assert response.status_code == 404
+        data = response.get_json()
+        assert data["code"] == "strava_error"
+        assert data.get("status_code") == 404
