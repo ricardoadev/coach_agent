@@ -20,9 +20,9 @@ class TestStravaActivityToTrainingData:
             "average_cadence": 88.0,
         }
         result = strava_activity_to_training_data(activity)
-        assert result["training_type"] == "rodagem leve"
+        assert result["training_type"] == "treino de tiro"
         assert result["avg_hr"] == 152.3
-        assert result["cadence"] == 88.0
+        assert result["cadence"] == 176.0  # Run: Strava cadência por pé → *2 = 88*2
         assert result["activity_name"] == "Manhã 5k"
         assert result["distance_km"] == 5.23
         assert result["moving_time_seconds"] == 1920
@@ -32,11 +32,11 @@ class TestStravaActivityToTrainingData:
         assert result["source"] == "strava"
         assert result["strava_activity_id"] == 1234567890
 
-    def test_virtual_run_mapeia_para_rodagem_leve(self):
-        """VirtualRun → rodagem leve."""
+    def test_virtual_run_mapeia_para_treino_de_tiro(self):
+        """VirtualRun → treino de tiro."""
         activity = {"type": "VirtualRun", "distance": 3000, "moving_time": 900}
         result = strava_activity_to_training_data(activity)
-        assert result["training_type"] == "rodagem leve"
+        assert result["training_type"] == "treino de tiro"
         assert result["distance_km"] == 3.0
         assert result["pace_min_per_km"] == 5.0
 
@@ -65,9 +65,15 @@ class TestStravaActivityToTrainingData:
         result = strava_activity_to_training_data(activity)
         assert result["avg_hr"] is None
         assert result["cadence"] is None
-        assert result["training_type"] == "rodagem leve"
+        assert result["training_type"] == "treino de tiro"
         assert result["distance_km"] == 5.0
         assert result["pace_min_per_km"] == 6.0
+
+    def test_cadence_ride_nao_dobra(self):
+        """Ride: cadência não é multiplicada por 2."""
+        activity = {"type": "Ride", "distance": 10000, "moving_time": 1800, "average_cadence": 80}
+        result = strava_activity_to_training_data(activity)
+        assert result["cadence"] == 80.0
 
     def test_campos_vazios_nao_quebram(self):
         """Dict mínimo não deve levantar exceção."""

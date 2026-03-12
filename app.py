@@ -1,3 +1,4 @@
+import time
 from flask import Flask, request, jsonify
 
 from agent import analyze_training
@@ -18,7 +19,10 @@ def analyze():
     }
     """
     data = request.get_json(force=True, silent=True) or {}
+    t0 = time.perf_counter()
     result = analyze_training(data)
+    elapsed = time.perf_counter() - t0
+    print(f"[Log] Gemini: {elapsed:.2f}s", flush=True)
     return jsonify(result)
 
 
@@ -45,7 +49,10 @@ def analyze_strava():
         }), 400
     # 1) Strava: buscar atividade e normalizar (isolado)
     try:
+        t0_strava = time.perf_counter()
         activity = get_activity(activity_id)
+        elapsed_strava = time.perf_counter() - t0_strava
+        print(f"[Log] Strava: {elapsed_strava:.2f}s", flush=True)
     except StravaError as e:
         status = e.status_code if e.status_code else 502
         body = {
@@ -61,7 +68,10 @@ def analyze_strava():
 
     # 2) Gemini: análise e explicação (isolado; falha não apaga sucesso do Strava)
     try:
+        t0_gemini = time.perf_counter()
         result = analyze_training(training_data)
+        elapsed_gemini = time.perf_counter() - t0_gemini
+        print(f"[Log] Gemini: {elapsed_gemini:.2f}s", flush=True)
     except Exception as e:
         return jsonify({
             "strava_ok": True,

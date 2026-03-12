@@ -3,8 +3,8 @@ Normalização: atividade Strava → training_data (contrato para o agente / Ope
 """
 # Mapeamento tipo Strava → training_type usado pelas regras do agente
 STRAVA_TYPE_TO_TRAINING_TYPE = {
-    "Run": "rodagem leve",
-    "VirtualRun": "rodagem leve",
+    "Run": "treino de tiro",
+    "VirtualRun": "treino de tiro",
     "Ride": "ciclo",
 }
 
@@ -31,7 +31,11 @@ def strava_activity_to_training_data(activity: dict) -> dict:
         avg_hr = round(float(avg_hr), 1)
     cadence = activity.get("average_cadence")
     if cadence is not None:
-        cadence = round(float(cadence), 1)
+        cadence = float(cadence)
+        # Strava retorna cadência por pé em Run; passos/min = cadência * 2
+        if strava_type in ("Run", "VirtualRun"):
+            cadence = cadence * 2
+        cadence = round(cadence, 1)
 
     elevation = activity.get("total_elevation_gain")
     if elevation is not None:
