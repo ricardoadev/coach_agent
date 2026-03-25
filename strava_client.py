@@ -1,5 +1,5 @@
 """
-Cliente Strava (v1): token e uma atividade por vez.
+Cliente Strava (v1): token, uma atividade, e lista de atividades do atleta.
 Refresh do access token via client_id + client_secret + refresh_token.
 """
 import os
@@ -149,3 +149,86 @@ def get_activity(activity_id: int) -> dict:
         )
 
     return resp.json()
+
+
+def _strava_get(url: str, params: dict | None = None) -> requests.Response:
+    """GET autenticado na API v3 (reutiliza token)."""
+    token = refresh_access_token()
+    return requests.get(
+        url,
+        headers={"Authorization": f"Bearer {token}"},
+        params=params or {},
+        timeout=15,
+    )
+
+
+def _handle_strava_list_response(resp: requests.Response, context: str) -> list:
+    """Trata erros comuns em GET que devolvem JSON array."""
+    if resp.status_code == 401:
+        raise StravaError(
+            "Token Strava inválido ou expirado. Verifique STRAVA_REFRESH_TOKEN.",
+            status_code=401,
+        )
+    if resp.status_code == 429:
+        raise StravaError(
+            "Limite de requisições Strava excedido. Tente novamente mais tarde.",
+            status_code=429,
+        )
+    if resp.status_code != 200:
+        raise StravaError(
+            f"Erro Strava ({context}): HTTP {resp.status_code}",
+            status_code=resp.status_code,
+            response_body=resp.text,
+        )
+    data = resp.json()
+    if not isinstance(data, list):
+        raise StravaError(
+            f"Resposta inesperada do Strava em {context}: não é uma lista.",
+            status_code=502,
+            response_body=resp.text,
+        )
+    return data
+
+
+def list_athlete_activities(
+    page: int = 1,
+    per_page: int = 30,
+    before: int | None = None,
+    after: int | None = None,
+    only_run: bool = False,
+) -> list[dict]:
+    """
+    Lista atividades do atleta autenticado.
+    GET https://www.strava.com/api/v3/athlete/activities
+
+    :param page: página (default 1)
+    :param per_page: itens por página (1–200; Strava limita a 200)
+    :param before: epoch; atividades anteriores a essa data
+    :param after: epoch; atividades posteriores a essa data
+    :param only_run: se True, mantém só corrida (sport_type/type Run ou VirtualRun)
+    """
+    per_page = max(1, min(int(per_page), 200))
+    page = max(1, int(page))
+    url = f"{STRAVA_API_BASE}/athlete/activities"
+    params: dict = {"page": page, "per_page": per_page}
+    if before is not None:
+        params["before"] = int(before)
+    if after is not None:
+        params["after"] = int(after)
+
+    try:
+        resp = _strava_get(url, params)
+    except requests.RequestException as e:
+        raise StravaError(f"Erro de rede ao listar atividades: {e}") from e
+
+    activities = _handle_strava_list_response(resp, "athlete/activities")
+    if not only_run:
+        return activities
+
+    return [a for a in activities if _is_run_activity(a)]
+
+
+def _is_run_activity(activity: dict) -> bool:
+    """Corrida no Strava: Run ou VirtualRun (sport_type ou type legado)."""
+    sport = (activity.get("sport_type") or activity.get("type") or "").strip()
+    return sport.lower() in ("run", "virtualrun")

@@ -5,6 +5,8 @@ from unittest.mock import patch, MagicMock
 from strava_client import (
     refresh_access_token,
     get_activity,
+    list_athlete_activities,
+    _is_run_activity,
     StravaError,
 )
 
@@ -107,3 +109,52 @@ class TestGetActivity:
         with pytest.raises(StravaError) as exc_info:
             get_activity(1)
         assert exc_info.value.status_code == 429
+
+
+class TestListAthleteActivities:
+    """Testes para list_athlete_activities."""
+
+    @patch("strava_client.requests.get")
+    @patch("strava_client.refresh_access_token")
+    def test_retorna_lista(self, mock_refresh, mock_get):
+        """Retorna lista JSON da API."""
+        mock_refresh.return_value = "tok"
+        mock_get.return_value = MagicMock(
+            status_code=200,
+            json=MagicMock(return_value=[
+                {"id": 1, "name": "A", "sport_type": "Run"},
+                {"id": 2, "name": "B", "sport_type": "Ride"},
+            ]),
+            text="[]",
+        )
+        out = list_athlete_activities(page=1, per_page=2, only_run=False)
+        assert len(out) == 2
+        mock_get.assert_called_once()
+        assert "athlete/activities" in mock_get.call_args[0][0]
+        params = mock_get.call_args.kwargs["params"]
+        assert params["page"] == 1
+        assert params["per_page"] == 2
+
+    @patch("strava_client.requests.get")
+    @patch("strava_client.refresh_access_token")
+    def test_only_run_filtra(self, mock_refresh, mock_get):
+        """only_run=True mantém só Run e VirtualRun."""
+        mock_refresh.return_value = "tok"
+        mock_get.return_value = MagicMock(
+            status_code=200,
+            json=MagicMock(return_value=[
+                {"id": 1, "sport_type": "Run"},
+                {"id": 2, "sport_type": "Ride"},
+                {"id": 3, "type": "VirtualRun"},
+            ]),
+            text="[]",
+        )
+        out = list_athlete_activities(only_run=True)
+        assert len(out) == 2
+        assert {a["id"] for a in out} == {1, 3}
+
+
+def test_is_run_activity():
+    assert _is_run_activity({"sport_type": "Run"})
+    assert _is_run_activity({"type": "VirtualRun"})
+    assert not _is_run_activity({"sport_type": "Ride"})

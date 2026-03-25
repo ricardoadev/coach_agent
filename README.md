@@ -76,6 +76,10 @@ Exemplo de resposta:
 }
 ```
 
+### GET /strava/activities/recent-runs
+
+Lista atividades recentes do atleta (Strava `GET /athlete/activities`), **filtradas a corrida** (`Run` / `VirtualRun`). Query opcional: `per_page` (1–200), `page`, `before`, `after` (epoch). Ver `SETUP_LOCAL.md` para exemplos.
+
 ## Testes
 
 Execute os testes automatizados:

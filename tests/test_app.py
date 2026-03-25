@@ -234,3 +234,29 @@ class TestAnalyzeStravaEndpoint:
         data = response.get_json()
         assert data["code"] == "strava_error"
         assert data.get("status_code") == 404
+
+
+class TestStravaRecentRunsEndpoint:
+    """GET /strava/activities/recent-runs"""
+
+    @patch("app.list_athlete_activities")
+    def test_retorna_somente_corridas(self, mock_list, client):
+        mock_list.return_value = [{"id": 1, "sport_type": "Run", "name": "Easy"}]
+        response = client.get("/strava/activities/recent-runs?per_page=10&page=1")
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["count"] == 1
+        assert len(data["activities"]) == 1
+        mock_list.assert_called_once()
+        call_kw = mock_list.call_args[1]
+        assert call_kw["only_run"] is True
+        assert call_kw["per_page"] == 10
+        assert call_kw["page"] == 1
+
+    @patch("app.list_athlete_activities")
+    def test_strava_erro(self, mock_list, client):
+        mock_list.side_effect = StravaError("falha", status_code=502)
+        response = client.get("/strava/activities/recent-runs")
+        assert response.status_code == 502
+        data = response.get_json()
+        assert data["code"] == "strava_error"

@@ -3,7 +3,7 @@ from flask import Flask, request, jsonify
 
 from agent import analyze_training
 from normalize import strava_activity_to_training_data
-from strava_client import get_activity, StravaError
+from strava_client import get_activity, list_athlete_activities, StravaError
 
 app = Flask(__name__)
 
@@ -92,6 +92,51 @@ def analyze_strava():
         response_body["openai_error"] = result["api_error"]
         response_body["message"] = "Dados do Strava obtidos. Explicação da IA com falha (ver openai_error)."
     return jsonify(response_body)
+
+
+@app.route("/strava/activities/recent-runs", methods=["GET"])
+def strava_recent_runs():
+    """
+    Lista atividades recentes do atleta autenticado, apenas corrida (Run / VirtualRun).
+    Query: per_page (1-200, default 30), page (default 1), optional before/after (epoch int).
+    """
+    try:
+        per_page = int(request.args.get("per_page", 30))
+    except (TypeError, ValueError):
+        per_page = 30
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    before = request.args.get("before", type=int)
+    after = request.args.get("after", type=int)
+
+    try:
+        t0 = time.perf_counter()
+        activities = list_athlete_activities(
+            page=page,
+            per_page=per_page,
+            before=before,
+            after=after,
+            only_run=True,
+        )
+        elapsed = time.perf_counter() - t0
+        print(f"[Log] Strava (lista corridas): {elapsed:.2f}s", flush=True)
+    except StravaError as e:
+        status = e.status_code if e.status_code else 502
+        body = {
+            "error": str(e),
+            "code": "strava_error",
+            "status_code": e.status_code,
+        }
+        if getattr(e, "response_body", None):
+            body["strava_response"] = e.response_body
+        return jsonify(body), status
+
+    return jsonify({
+        "count": len(activities),
+        "activities": activities,
+    })
 
 
 if __name__ == "__main__":
