@@ -76,6 +76,14 @@ Exemplo de resposta:
 }
 ```
 
+### POST /analyze/strava/recent-runs
+
+Lista corridas recentes (Strava), normaliza e envia **uma única** requisição ao Gemini com todos os treinos da página. Body JSON ou query: `per_page` (1–200), `page`, opcional `before` / `after` (epoch). A resposta inclui `strava_ok`, `count`, `training_rows` (normalizados) e os campos de análise (`status`, `summary`, `explanation`, etc.). Em falha da IA, `strava_ok` pode continuar `true` com `openai_error` (mesmo padrão do `/analyze/strava`).
+
+### GET /strava/activities/recent-runs
+
+Lista atividades recentes do atleta (Strava `GET /athlete/activities`), **filtradas a corrida** (`Run` / `VirtualRun`), **sem** chamar a IA. Query opcional: `per_page` (1–200), `page`, `before`, `after` (epoch). Ver `SETUP_LOCAL.md` para exemplos.
+
 ## Testes
 
 Execute os testes automatizados:

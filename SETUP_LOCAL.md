@@ -114,3 +114,46 @@ Content-Type: application/json
 Substitua `1234567890` pelo ID da atividade no Strava (ex.: da URL `strava.com/activities/1234567890`).
 
 A resposta tem o mesmo formato do `/analyze` (status, alerts, insights, summary, explanation).
+
+---
+
+### Lista recentes: corridas (GET /strava/activities/recent-runs)
+
+**URL:** `http://127.0.0.1:5001/strava/activities/recent-runs`  
+**Método:** `GET`
+
+**Query (opcional):**
+- `per_page` — quantidade máxima de atividades a pedir ao Strava por página (1–200, default 30)
+- `page` — página (default 1)
+- `before` / `after` — timestamps Unix opcionais (filtro de data na API Strava)
+
+A resposta contém só atividades de **corrida** (`Run` ou `VirtualRun`), dentro da página solicitada:
+
+```json
+{
+  "count": 2,
+  "activities": [ { "id": ..., "name": "...", "sport_type": "Run", ... }, ... ]
+}
+```
+
+**Exemplo:** `http://127.0.0.1:5001/strava/activities/recent-runs?per_page=20&page=1`
+
+---
+
+### Análise com IA: POST /analyze/strava/recent-runs
+
+Mesmos parâmetros de paginação que o GET acima (`per_page`, `page`, `before`, `after`), no **body JSON** ou na **query string**. O servidor busca as corridas no Strava, normaliza e chama o Gemini **uma vez** com a lista de treinos.
+
+**URL:** `http://127.0.0.1:5001/analyze/strava/recent-runs`  
+**Método:** `POST`  
+**Headers:** `Content-Type: application/json` (body opcional)
+
+**Body (JSON) exemplo:**
+```json
+{
+  "per_page": 15,
+  "page": 1
+}
+```
+
+**Resposta (campos principais):** `strava_ok`, `count`, `training_rows`, `status`, `summary`, `explanation`; em problema só da IA, pode vir `openai_error`.

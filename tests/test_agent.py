@@ -1,6 +1,6 @@
 import pytest
 from unittest.mock import Mock, patch, MagicMock
-from agent import analyze_training, generate_explanation
+from agent import analyze_recent_runs, analyze_training, generate_explanation
 
 
 class TestAnalyzeTraining:
@@ -164,3 +164,20 @@ class TestGenerateExplanation:
         assert isinstance(result, dict)
         assert result["error"]["type"] == "general_error"
         assert result["error"]["code"] == "unknown"
+
+
+class TestAnalyzeRecentRuns:
+    """analyze_recent_runs: lista vazia não chama Gemini."""
+
+    def test_lista_vazia_sem_chamada_gemini(self):
+        with patch("agent.generate_explanation_recent_runs") as mock_gen:
+            r = analyze_recent_runs([])
+            assert r["summary"] == "Nenhuma corrida na lista."
+            mock_gen.assert_not_called()
+
+    def test_com_dados_chama_gemini(self):
+        rows = [{"training_type": "rodagem leve", "avg_hr": 140, "cadence": 170}]
+        with patch("agent.generate_explanation_recent_runs", return_value="ok"):
+            r = analyze_recent_runs(rows)
+            assert r["explanation"] == "ok"
+            assert r["status"] == "ok"
