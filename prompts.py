@@ -30,3 +30,16 @@ Não contradiga as regras.
 Não invente dados.
 Seja direto e profissional.
 """
+
+RECENT_RUNS_ANALYSIS_PROMPT = """
+Você é um treinador de corrida experiente.
+
+Abaixo estão os dados de várias corridas recentes do atleta (normalizados a partir do Strava).
+Cada item corresponde a um treino.
+
+{training_rows}
+
+Comente o conjunto de treinos (tendência, volume, intensidade quando visível nos dados),
+sugira uma ação simples para o próximo treino e não invente dados fora do que foi listado.
+Seja direto e profissional.
+"""

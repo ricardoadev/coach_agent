@@ -137,3 +137,23 @@ A resposta contém só atividades de **corrida** (`Run` ou `VirtualRun`), dentro
 ```
 
 **Exemplo:** `http://127.0.0.1:5001/strava/activities/recent-runs?per_page=20&page=1`
+
+---
+
+### Análise com IA: POST /analyze/strava/recent-runs
+
+Mesmos parâmetros de paginação que o GET acima (`per_page`, `page`, `before`, `after`), no **body JSON** ou na **query string**. O servidor busca as corridas no Strava, normaliza e chama o Gemini **uma vez** com a lista de treinos.
+
+**URL:** `http://127.0.0.1:5001/analyze/strava/recent-runs`  
+**Método:** `POST`  
+**Headers:** `Content-Type: application/json` (body opcional)
+
+**Body (JSON) exemplo:**
+```json
+{
+  "per_page": 15,
+  "page": 1
+}
+```
+
+**Resposta (campos principais):** `strava_ok`, `count`, `training_rows`, `status`, `summary`, `explanation`; em problema só da IA, pode vir `openai_error`.

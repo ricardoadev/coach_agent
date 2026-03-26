@@ -55,3 +55,8 @@ def strava_activity_to_training_data(activity: dict) -> dict:
         "strava_activity_id": activity.get("id"),
     }
     return out
+
+
+def normalize_strava_activities(activities: list[dict]) -> list[dict]:
+    """Normaliza uma lista de atividades Strava em training_data."""
+    return [strava_activity_to_training_data(a) for a in activities]

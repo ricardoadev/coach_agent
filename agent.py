@@ -1,5 +1,6 @@
+import json
 from google import genai
-from prompts import ANALYSIS_PROMPT
+from prompts import ANALYSIS_PROMPT, RECENT_RUNS_ANALYSIS_PROMPT
 import os
 from dotenv import load_dotenv
 
@@ -140,3 +141,100 @@ def generate_explanation(training_data, rule_analysis):
                 "type": "general_error",
             }
         }
+
+
+def _gemini_error_payload(error_message: str, code: str, err_type: str) -> dict:
+    """Resposta padronizada quando a chamada Gemini falha (reutilizado em múltiplos prompts)."""
+    return {
+        "explanation": (
+            "Não foi possível gerar a explicação automática no momento. "
+            "Os dados dos treinos acima continuam válidos."
+        ),
+        "error": {
+            "code": code,
+            "message": error_message,
+            "type": err_type,
+        },
+    }
+
+
+def generate_explanation_recent_runs(training_rows: list[dict]):
+    """Uma chamada Gemini com vários treinos normalizados."""
+    try:
+        rows_text = json.dumps(training_rows, ensure_ascii=False, indent=2)
+        prompt = RECENT_RUNS_ANALYSIS_PROMPT.format(training_rows=rows_text)
+
+        client = _get_gemini_client()
+        response = client.models.generate_content(
+            model="gemini-3-flash-preview",
+            contents=prompt,
+        )
+        return response.text
+
+    except Exception as e:
+        error_message = str(e)
+        if "429" in error_message or "resource_exhausted" in error_message.lower() or "quota" in error_message.lower():
+            print("Erro: Quota/cota Gemini esgotada. Verifique em https://aistudio.google.com/")
+            return {
+                "explanation": (
+                    "Cota da API Gemini esgotada. "
+                    "Verifique seu uso em https://aistudio.google.com/."
+                ),
+                "error": {
+                    "code": "quota_exceeded",
+                    "message": error_message,
+                    "type": "quota_exceeded",
+                },
+            }
+        if "api_key" in error_message.lower() or "401" in error_message or "403" in error_message:
+            print(f"Erro da API Gemini (auth): {repr(e)}")
+            return {
+                "explanation": (
+                    f"Erro de autenticação na API Gemini: {error_message}. "
+                    "Verifique GEMINI_API_KEY no .env."
+                ),
+                "error": {
+                    "code": "authentication_error",
+                    "message": error_message,
+                    "type": "api_error",
+                },
+            }
+        print(f"Erro em generate_explanation_recent_runs (Gemini): {repr(e)}")
+        import traceback
+        traceback.print_exc()
+        return _gemini_error_payload(error_message, "unknown", "general_error")
+
+
+def analyze_recent_runs(training_rows: list[dict]) -> dict:
+    """
+    Análise agregada de vários treinos (lista normalizada).
+    Uma chamada Gemini com todos os dados.
+    """
+    if not training_rows:
+        return {
+            "status": "ok",
+            "alerts": [],
+            "insights": [],
+            "summary": "Nenhuma corrida na lista.",
+            "explanation": "Não há corridas na página solicitada para analisar.",
+        }
+
+    explanation_result = generate_explanation_recent_runs(training_rows)
+
+    if isinstance(explanation_result, dict):
+        explanation = explanation_result.get("explanation", "")
+        api_error = explanation_result.get("error", None)
+    else:
+        explanation = explanation_result
+        api_error = None
+
+    result = {
+        "status": "ok",
+        "alerts": [],
+        "insights": [],
+        "summary": "Análise das corridas recentes.",
+        "explanation": explanation,
+    }
+    if api_error:
+        result["api_error"] = api_error
+    return result
